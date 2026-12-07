@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.py[cod]
+.ultralytics/
+runs/
+weights/*.pt
+sample_drone.mp4
+.DS_Store
+Thumbs.db

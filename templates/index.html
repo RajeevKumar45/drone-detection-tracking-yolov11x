@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YOLOv11x Drone Detection & Tracking</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #192233;
+      --border: #253147;
+      --text: #e6edf7;
+      --muted: #8ea0bd;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #162238 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 15, 23, 0.85);
+      backdrop-filter: blur(10px);
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #06b6d4);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 18px;
+      color: #fff;
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+    }
+
+    .badge.device {
+      color: #60a5fa;
+      border-color: rgba(59, 130, 246, 0.35);
+      background: rgba(59, 130, 246, 0.1);
+    }
+
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px 28px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .card h2 {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: var(--text);
+    }
+
+    .control-group {
+      margin-bottom: 18px;
+    }
+
+    .control-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .control-group label span.val {
+      color: var(--text);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .source-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .tab-btn {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.015);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.06);
+    }
+
+    .dropzone strong {
+      display: block;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    select, input[type="range"] {
+      width: 100%;
+    }
+
+    select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .run-btn {
+      width: 100%;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), #2563eb);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .run-btn:hover:not(:disabled) { opacity: 0.92; }
+    .run-btn:active:not(:disabled) { transform: scale(0.99); }
+    .run-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .progress-wrap {
+      margin-top: 14px;
+      display: none;
+    }
+
+    .progress-wrap.visible { display: block; }
+
+    .progress-bar-bg {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #3b82f6, #06b6d4);
+      transition: width 0.25s ease;
+    }
+
+    .progress-text {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .error-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      font-size: 12px;
+      display: none;
+    }
+
+    .error-box.visible { display: block; }
+
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 760px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .stat-card .label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .stat-card .value {
+      margin-top: 4px;
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .viewers {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    @media (max-width: 1120px) {
+      .viewers { grid-template-columns: 1fr; }
+    }
+
+    .viewer-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .viewer-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .viewer-header h3 {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .dl-btn {
+      font-size: 12px;
+      color: #93c5fd;
+      text-decoration: none;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      background: rgba(59, 130, 246, 0.1);
+      display: none;
+    }
+
+    .dl-btn.visible { display: inline-block; }
+    .dl-btn:hover { background: rgba(59, 130, 246, 0.2); }
+
+    .viewer-body {
+      background: #070a10;
+      min-height: 300px;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .viewer-body img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: contain;
+    }
+
+    .placeholder {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 24px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">Y11</div>
+      <div>
+        <h1>YOLOv11x Drone Detection &amp; Tracking</h1>
+        <p>Real-time UAV detection, ByteTrack multi-object tracking &amp; spatial heatmap</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge device">Device: {{ device }}</span>
+      <span class="badge">Weights: best.pt</span>
+      <span class="badge">mAP@50: 0.905</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Inference Controls</h2>
+
+      <div class="control-group">
+        <label>Input Source</label>
+        <div class="source-tabs">
+          <button type="button" class="tab-btn active" id="tab-demo">Demo Clip</button>
+          <button type="button" class="tab-btn" id="tab-upload">Upload File</button>
+        </div>
+        <div id="demo-note" style="font-size:12px;color:var(--muted);">
+          Uses the bundled 30-frame drone sample video.
+        </div>
+        <div id="upload-wrap" style="display:none;">
+          <div class="dropzone" id="dropzone">
+            <strong id="file-label">Click or drop image / video</strong>
+            Supports .mp4, .avi, .mov, .jpg, .png
+          </div>
+          <input type="file" id="file-input" accept="video/*,image/*" hidden />
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label for="mode-select">Pipeline Mode</label>
+        <select id="mode-select">
+          <option value="both" selected>Tracking + Heatmap</option>
+          <option value="track">Tracking Only</option>
+          <option value="detect">Detection Only</option>
+          <option value="heatmap">Heatmap Only</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="conf-range">Confidence Threshold <span class="val" id="conf-val">0.30</span></label>
+        <input type="range" id="conf-range" min="0.10" max="0.90" step="0.05" value="0.30" />
+      </div>
+
+      <div class="control-group">
+        <label for="iou-range">IoU Threshold <span class="val" id="iou-val">0.50</span></label>
+        <input type="range" id="iou-range" min="0.10" max="0.90" step="0.05" value="0.50" />
+      </div>
+
+      <div class="control-group">
+        <label for="frames-select">Max Video Frames</label>
+        <select id="frames-select">
+          <option value="30" selected>30 frames (fast)</option>
+          <option value="60">60 frames</option>
+          <option value="0">All frames</option>
+        </select>
+      </div>
+
+      <button type="button" class="run-btn" id="run-btn">Run Inference</button>
+
+      <div class="progress-wrap" id="progress-wrap">
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+        <div class="progress-text">
+          <span id="progress-status">Processing...</span>
+          <span id="progress-pct">0%</span>
+        </div>
+      </div>
+
+      <div class="error-box" id="error-box"></div>
+    </section>
+
+    <section class="right-col">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="label">Frames Processed</div>
+          <div class="value" id="stat-frames">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Drone Detections</div>
+          <div class="value" id="stat-detections">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Avg Confidence</div>
+          <div class="value" id="stat-conf">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Avg Speed / Frame</div>
+          <div class="value" id="stat-speed">—</div>
+        </div>
+      </div>
+
+      <div class="viewers">
+        <div class="viewer-card">
+          <div class="viewer-header">
+            <h3>Detection &amp; Tracking</h3>
+            <a class="dl-btn" id="dl-track" href="#" download>Download Video</a>
+          </div>
+          <div class="viewer-body" id="track-body">
+            <div class="placeholder">Loading demo preview...</div>
+          </div>
+        </div>
+
+        <div class="viewer-card">
+          <div class="viewer-header">
+            <h3>Spatial Activity Heatmap</h3>
+            <a class="dl-btn" id="dl-heatmap" href="#" download>Download Video</a>
+          </div>
+          <div class="viewer-body" id="heatmap-body">
+            <div class="placeholder">Loading demo preview...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let sourceMode = "demo";
+    let selectedFile = null;
+    let pollTimer = null;
+
+    const tabDemo = document.getElementById("tab-demo");
+    const tabUpload = document.getElementById("tab-upload");
+    const demoNote = document.getElementById("demo-note");
+    const uploadWrap = document.getElementById("upload-wrap");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("file-input");
+    const fileLabel = document.getElementById("file-label");
+
+    const confRange = document.getElementById("conf-range");
+    const confVal = document.getElementById("conf-val");
+    const iouRange = document.getElementById("iou-range");
+    const iouVal = document.getElementById("iou-val");
+
+    const runBtn = document.getElementById("run-btn");
+    const progressWrap = document.getElementById("progress-wrap");
+    const progressFill = document.getElementById("progress-fill");
+    const progressStatus = document.getElementById("progress-status");
+    const progressPct = document.getElementById("progress-pct");
+    const errorBox = document.getElementById("error-box");
+
+    const trackBody = document.getElementById("track-body");
+    const heatmapBody = document.getElementById("heatmap-body");
+    const dlTrack = document.getElementById("dl-track");
+    const dlHeatmap = document.getElementById("dl-heatmap");
+
+    tabDemo.addEventListener("click", () => {
+      sourceMode = "demo";
+      tabDemo.classList.add("active");
+      tabUpload.classList.remove("active");
+      demoNote.style.display = "block";
+      uploadWrap.style.display = "none";
+    });
+
+    tabUpload.addEventListener("click", () => {
+      sourceMode = "upload";
+      tabUpload.classList.add("active");
+      tabDemo.classList.remove("active");
+      demoNote.style.display = "none";
+      uploadWrap.style.display = "block";
+    });
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) {
+        selectedFile = e.dataTransfer.files[0];
+        fileLabel.textContent = selectedFile.name;
+      }
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) {
+        selectedFile = fileInput.files[0];
+        fileLabel.textContent = selectedFile.name;
+      }
+    });
+
+    confRange.addEventListener("input", () => {
+      confVal.textContent = Number(confRange.value).toFixed(2);
+    });
+    iouRange.addEventListener("input", () => {
+      iouVal.textContent = Number(iouRange.value).toFixed(2);
+    });
+
+    function renderMedia(container, dlEl, mediaUrl, downloadUrl, emptyText) {
+      if (mediaUrl) {
+        container.innerHTML = `<img src="${mediaUrl}?t=${Date.now()}" alt="Inference output" />`;
+      } else {
+        container.innerHTML = `<div class="placeholder">${emptyText}</div>`;
+      }
+      if (downloadUrl) {
+        dlEl.href = `${downloadUrl}?download=1`;
+        dlEl.classList.add("visible");
+      } else {
+        dlEl.classList.remove("visible");
+      }
+    }
+
+    function updateStats(data) {
+      document.getElementById("stat-frames").textContent =
+        data.frames_processed ? data.frames_processed : "—";
+      document.getElementById("stat-detections").textContent =
+        data.detections !== undefined ? data.detections : "—";
+      document.getElementById("stat-conf").textContent =
+        data.avg_conf ? data.avg_conf.toFixed(2) : "—";
+      document.getElementById("stat-speed").textContent =
+        data.avg_ms ? `${data.avg_ms} ms` : "—";
+    }
+
+    async function loadInitialDemo() {
+      try {
+        const res = await fetch("/api/demo");
+        const data = await res.json();
+        renderMedia(trackBody, dlTrack, data.track_webp, data.track_download, "No tracking demo available yet.");
+        renderMedia(heatmapBody, dlHeatmap, data.heatmap_webp, data.heatmap_download, "No heatmap demo available yet.");
+        updateStats({
+          frames_processed: data.frames_processed,
+          detections: data.detections,
+          avg_ms: data.avg_ms,
+        });
+      } catch (err) {
+        trackBody.innerHTML = `<div class="placeholder">Ready. Click Run Inference to start.</div>`;
+        heatmapBody.innerHTML = `<div class="placeholder">Ready. Click Run Inference to start.</div>`;
+      }
+    }
+
+    async function pollJob(jobId) {
+      try {
+        const res = await fetch(`/api/status/${jobId}`);
+        const data = await res.json();
+
+        const total = Math.max(1, data.total_frames || 1);
+        const pct = Math.min(100, Math.round(((data.frame || 0) / total) * 100));
+        progressFill.style.width = `${pct}%`;
+        progressPct.textContent = `${pct}%`;
+        progressStatus.textContent =
+          data.status === "done"
+            ? "Completed"
+            : `Frame ${data.frame || 0} / ${total}`;
+
+        updateStats(data);
+
+        if (data.status === "done") {
+          clearInterval(pollTimer);
+          runBtn.disabled = false;
+          runBtn.textContent = "Run Inference";
+          renderMedia(trackBody, dlTrack, data.track_webp, data.track_download, "Not run in selected mode.");
+          renderMedia(heatmapBody, dlHeatmap, data.heatmap_webp, data.heatmap_download, "Not run in selected mode.");
+        } else if (data.status === "error") {
+          clearInterval(pollTimer);
+          runBtn.disabled = false;
+          runBtn.textContent = "Run Inference";
+          errorBox.textContent = data.error || "Inference failed.";
+          errorBox.classList.add("visible");
+        }
+      } catch (err) {
+        clearInterval(pollTimer);
+        runBtn.disabled = false;
+        runBtn.textContent = "Run Inference";
+        errorBox.textContent = "Lost connection to local server.";
+        errorBox.classList.add("visible");
+      }
+    }
+
+    runBtn.addEventListener("click", async () => {
+      errorBox.classList.remove("visible");
+      if (sourceMode === "upload" && !selectedFile) {
+        errorBox.textContent = "Please choose an image or video file to upload.";
+        errorBox.classList.add("visible");
+        return;
+      }
+
+      const form = new FormData();
+      form.append("mode", document.getElementById("mode-select").value);
+      form.append("conf", confRange.value);
+      form.append("iou", iouRange.value);
+      form.append("max_frames", document.getElementById("frames-select").value);
+      form.append("use_demo", sourceMode === "demo" ? "true" : "false");
+      if (sourceMode === "upload" && selectedFile) {
+        form.append("file", selectedFile);
+      }
+
+      runBtn.disabled = true;
+      runBtn.textContent = "Running...";
+      progressWrap.classList.add("visible");
+      progressFill.style.width = "0%";
+      progressPct.textContent = "0%";
+      progressStatus.textContent = "Starting...";
+
+      try {
+        const res = await fetch("/api/run", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          throw new Error(data.error || "Failed to start inference");
+        }
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(() => pollJob(data.job_id), 600);
+      } catch (err) {
+        runBtn.disabled = false;
+        runBtn.textContent = "Run Inference";
+        errorBox.textContent = err.message;
+        errorBox.classList.add("visible");
+      }
+    });
+
+    loadInitialDemo();
+  </script>
+</body>
+</html>
